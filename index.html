@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>온담FB 직영매장 판매 분석 대시보드</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- PapaParse CDN for CSV Parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- 1. CSV Upload Guide Screen (Initially Visible) -->
+    <div id="upload-screen" class="upload-screen">
+        <div class="upload-box glass-effect">
+            <div class="upload-icon-wrapper">
+                <i class="fa-solid fa-file-excel upload-icon"></i>
+            </div>
+            <h2>온담FB 판매 데이터 분석</h2>
+            <p class="upload-instruction">CSV 파일을 업로드하면 대시보드가 시작됩니다</p>
+            
+            <input type="file" id="csv-file-input" accept=".csv" style="display: none;">
+            <button type="button" class="btn-upload-trigger" id="btn-file-select">
+                <i class="fa-solid fa-file-csv"></i> CSV 파일 선택
+            </button>
+            <p class="upload-note">* 모듈5_온담FB_직영매장_판매데이터 CSV 파일 호환</p>
+        </div>
+    </div>
+
+    <!-- 2. Main Dashboard Application Container (Initially Hidden) -->
+    <div class="app-container" id="dashboard-app" style="display: none;">
+        <!-- Sidebar Filter Panel -->
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fa-solid fa-chart-line brand-icon"></i>
+                <h2>온담FB <span>Dashboard</span></h2>
+            </div>
+            
+            <div class="filter-section">
+                <h3><i class="fa-solid fa-sliders"></i> 데이터 필터</h3>
+                
+                <!-- Store Filter -->
+                <div class="filter-group">
+                    <label for="store-select">매장 선택</label>
+                    <select id="store-select" class="custom-select">
+                        <option value="all">전체 매장 (강남점, 분당점)</option>
+                        <option value="강남점">강남점</option>
+                        <option value="분당점">분당점</option>
+                    </select>
+                </div>
+
+                <!-- Data Status Filter -->
+                <div class="filter-group">
+                    <label>데이터 상태</label>
+                    <div class="radio-chips-group" id="status-radio-group">
+                        <label class="radio-chip-label">
+                            <input type="radio" name="data-status" value="정상" checked> 정상
+                        </label>
+                        <label class="radio-chip-label">
+                            <input type="radio" name="data-status" value="이상치 확인"> 이상치
+                        </label>
+                        <label class="radio-chip-label">
+                            <input type="radio" name="data-status" value="all"> 전체
+                        </label>
+                    </div>
+                </div>
+                
+                <!-- Date Filter -->
+                <div class="filter-group">
+                    <label>조회 기간</label>
+                    <div class="date-inputs">
+                        <div class="date-field">
+                            <span class="date-label">시작일</span>
+                            <input type="date" id="start-date" class="custom-input">
+                        </div>
+                        <div class="date-field">
+                            <span class="date-label">종료일</span>
+                            <input type="date" id="end-date" class="custom-input">
+                        </div>
+                    </div>
+                    <div class="date-presets">
+                        <button type="button" class="preset-btn" data-days="7">7일</button>
+                        <button type="button" class="preset-btn" data-days="30">30일</button>
+                        <button type="button" class="preset-btn active" id="btn-all-dates">전체</button>
+                    </div>
+                </div>
+                
+                <!-- Category Filter -->
+                <div class="filter-group">
+                    <label>카테고리</label>
+                    <div class="checkbox-group" id="category-filters">
+                        <!-- Will be dynamically populated -->
+                    </div>
+                </div>
+                
+                <button id="reset-filters-btn" class="btn-reset">
+                    <i class="fa-solid fa-arrow-rotate-left"></i> 필터 초기화
+                </button>
+            </div>
+            
+            <div class="sidebar-footer">
+                <!-- Re-upload or change dataset button -->
+                <button type="button" id="btn-change-csv" class="btn-change-csv">
+                    <i class="fa-solid fa-file-import"></i> CSV 파일 변경
+                </button>
+                <div class="footer-stats">
+                    <p>필터 상태: <span class="badge badge-success" id="status-badge"><i class="fa-solid fa-circle-check"></i> 정상</span></p>
+                    <p class="data-count-label">조회 행 개수: <span id="data-count">0</span>건</p>
+                </div>
+            </div>
+        </aside>
+        
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="top-header">
+                <div class="header-title">
+                    <h1>직영매장 판매 분석</h1>
+                    <p class="subtitle">실시간 매출 데이터 기반 KPI 대시보드</p>
+                </div>
+                <div class="header-actions">
+                    <span class="update-time" id="lbl-update-time"><i class="fa-regular fa-clock"></i> 기준일시: -</span>
+                </div>
+            </header>
+            
+            <!-- KPI Cards Grid -->
+            <section class="kpi-grid">
+                <!-- KPI 1: Total Revenue -->
+                <div class="kpi-card glass" id="kpi-revenue">
+                    <div class="kpi-header">
+                        <span class="kpi-title">총 매출액</span>
+                        <div class="kpi-icon-wrapper rev-icon">
+                            <i class="fa-solid fa-won-sign"></i>
+                        </div>
+                    </div>
+                    <div class="kpi-value-container">
+                        <span class="kpi-value" id="total-revenue">0</span>
+                        <span class="kpi-unit">원</span>
+                    </div>
+                    <div class="kpi-footer">
+                        <span class="trend positive"><i class="fa-solid fa-arrow-trend-up"></i> 정상 판매 기준</span>
+                    </div>
+                </div>
+                
+                <!-- KPI 2: Gross Profit Margin -->
+                <div class="kpi-card glass" id="kpi-margin">
+                    <div class="kpi-header">
+                        <span class="kpi-title">예상 매출 총 이익률</span>
+                        <div class="kpi-icon-wrapper margin-icon">
+                            <i class="fa-solid fa-percent"></i>
+                        </div>
+                    </div>
+                    <div class="kpi-value-container">
+                        <span class="kpi-value" id="gross-margin">0.00</span>
+                        <span class="kpi-unit">%</span>
+                    </div>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar" id="margin-progress" style="width: 0%"></div>
+                    </div>
+                    <div class="kpi-footer">
+                        <span class="kpi-subtext">총 예상 이익: <span id="total-profit">0</span>원</span>
+                    </div>
+                </div>
+                
+                <!-- KPI 3: Total Sales Quantity -->
+                <div class="kpi-card glass" id="kpi-qty">
+                    <div class="kpi-header">
+                        <span class="kpi-title">총 판매 수량</span>
+                        <div class="kpi-icon-wrapper qty-icon">
+                            <i class="fa-solid fa-box-open"></i>
+                        </div>
+                    </div>
+                    <div class="kpi-value-container">
+                        <span class="kpi-value" id="total-qty">0</span>
+                        <span class="kpi-unit">개</span>
+                    </div>
+                    <div class="kpi-footer">
+                        <span class="kpi-subtext">평균 판매 단가: <span id="avg-price">0</span>원</span>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Charts Section -->
+            <section class="charts-grid">
+                <!-- Category Share Chart (KPI 3) -->
+                <div class="chart-card glass col-4">
+                    <div class="chart-header">
+                        <h3><i class="fa-solid fa-chart-pie"></i> 카테고리별 매출 비중</h3>
+                    </div>
+                    <div class="chart-body doughnut-container">
+                        <canvas id="categoryShareChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Daily Trend Chart -->
+                <div class="chart-card glass col-8">
+                    <div class="chart-header">
+                        <h3><i class="fa-solid fa-chart-line"></i> 일자별 매출 추이</h3>
+                        <div class="chart-legend-custom" id="trend-legend"></div>
+                    </div>
+                    <div class="chart-body">
+                        <canvas id="dailyTrendChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Day of Week Average Revenue Chart -->
+                <div class="chart-card glass col-12">
+                    <div class="chart-header">
+                        <h3><i class="fa-solid fa-calendar-days"></i> 요일별 평균 매출</h3>
+                    </div>
+                    <div class="chart-body">
+                        <canvas id="dayOfWeekAverageChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Store Performance & Margin Comparison -->
+                <div class="chart-card glass col-6">
+                    <div class="chart-header">
+                        <h3><i class="fa-solid fa-store"></i> 매장별 매출 및 이익 비교</h3>
+                    </div>
+                    <div class="chart-body">
+                        <canvas id="storeComparisonChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Product Ranking Bar Chart -->
+                <div class="chart-card glass col-6">
+                    <div class="chart-header">
+                        <h3><i class="fa-solid fa-award"></i> 상품별 매출 TOP 10</h3>
+                    </div>
+                    <div class="chart-body">
+                        <canvas id="productRankingChart"></canvas>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+    
+    <!-- Custom Application Logic -->
+    <script src="app.js"></script>
+</body>
+</html>

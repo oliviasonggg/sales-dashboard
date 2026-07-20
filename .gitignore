@@ -1,0 +1,15 @@
+# Exclude raw dataset files
+*.csv
+*.xlsx
+
+# Exclude big generated data.js file
+data.js
+
+# Exclude temporary script analysis files
+/scratch/
+preprocess.ps1
+
+# System files
+.DS_Store
+Thumbs.db
+.gemini/
